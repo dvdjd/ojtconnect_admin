@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle, Eye, Plus, Trash2, UserCheck, UserX } from "lucide-react";
+import { CheckCircle, Download, Eye, Plus, Trash2, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { useUser } from "@/core/hooks/useUser";
 import { StatusBadge } from "@/components/atoms/status-badge";
@@ -66,6 +66,33 @@ export default function UsersTable() {
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [hardDeleteUser2, setHardDeleteUser2] = useState<SelectedUser | null>(null);
   const [hardDeleteInput, setHardDeleteInput] = useState("");
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportCSV = async () => {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (filters.email) params.set("email", filters.email);
+      if (filters.type) params.set("type", filters.type);
+      if (filters.is_verify !== undefined) params.set("is_verify", String(filters.is_verify));
+      if (filters.is_active !== undefined) params.set("is_active", String(filters.is_active));
+
+      const response = await fetch(`/api/user/export?${params.toString()}`);
+      if (!response.ok) throw new Error("Export failed");
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `users-${Date.now()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Failed to export users.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleViewDetails = (user: SelectedUser) => {
     setSelectedUser(user);
@@ -147,10 +174,21 @@ export default function UsersTable() {
       <Card>
         <CardHeader className="pb-4 flex flex-row items-center justify-between">
           <CardTitle className="text-base font-medium">User Accounts</CardTitle>
-          <Button size="sm" onClick={() => setCreateDialogOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" />
-            Add User
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExportCSV}
+              disabled={exporting || loading}
+            >
+              <Download className="h-4 w-4 mr-1" />
+              {exporting ? "Exporting…" : "Export CSV"}
+            </Button>
+            <Button size="sm" onClick={() => setCreateDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Add User
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <FilterBar
